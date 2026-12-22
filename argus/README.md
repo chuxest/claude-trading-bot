@@ -1,4 +1,44 @@
-# ARGUS • Swing araştırması
+# ARGUS v0.2 • Swing araştırması
+
+Bu klasörde Python 3.10+ ile çalışır. BTC ve ETH varsayılan, XRP isteğe bağlıdır. Borsa hesabı ve emir işlevi yoktur. Depo kökünden çalıştırın.
+
+```sh
+cd argus
+python -m unittest -v
+python argus.py --capital 100 --log journal.jsonl
+python replay.py --capital 100 --cost-bps 15
+python review.py journal.jsonl
+```
+
+Sermaye örnektir. Günlüğü paylaşmayın. Her satır bağımsız JSON kaydıdır. Windows'ta BLS saat dilimi bulunamazsa Python tzdata paketi gerekir. --offline-context yalnızca Binance'i sorgular. CLI tek sefer çalışır.
+
+## v0.2 neyi değiştiriyor?
+
+Dört saatlik son 20 mumda tamamen dolmamış FVG'ler, 1,2 kat hacimle bant içine dönen spring/upthrust adayları ve iki yandan doğrulanan altı pivota dayalı itki ön filtresi raporlanır. Bu filtreler tam dalga sayımı veya birikim evresi tespiti yapmaz. Aynı fiyat verisine ek oy vermezler. views alanında karşıt yönler, roles altında veto gerekçesi görülür.
+
+sources.py DXY (Yahoo Finance), BTC piyasa payı (CoinGecko), sıradaki BLS takvim kaydı, son Fed duyurusu ve Bitcoin için son blok bilgisini (mempool.space) ekler. BLS zamanı gelecekteki etkinliği belirtir. Fed başlığının ilk 180 karakteri gösterilir. Kaynak ve hata bilgisi context alanındadır. Bağlam verileri yön oyu üretmez. ETH zincir verisi, kapsamlı haber taraması ve likidasyon haritası yoktur.
+
+## İsteğe bağlı model paneli
+
+```sh
+python argus.py --symbols BTCUSDT --ai --log journal.jsonl
+```
+
+Yalnızca --ai seçilince her sembol için üç ayrı Codex CLI süreci sırayla çalışır. Güncel Codex CLI ve kullanıcı oturumu gerekir. Oturumun kullanım limitleri veya ücretlendirmesi geçerlidir. [Codex CLI yönergeleri](https://developers.openai.com/codex/noninteractive/). Otomatik testler gerçek model çağrısı yapmaz.
+
+- structure son 24 mum ve çoklu dönem trendlerini, flow son 12 mum hacim ve agresif işlem farklarını, derivatives fiyat değişimi, açık pozisyon, fonlama ve hesap oranını alır.
+- Her sürece ayrı geçici dizinde sadece kendi piyasa paketi verilir. Bütçe, günlük ve diğer görüşler isteme eklenmez. Görüşler ayrı oturumlarda aynı modelden gelebilir. İstatistiksel bağımsızlık varsayılmaz.
+- Her yanıt view, evidence ve invalid_if içerir. Model paneli ancak temel kuralların izin verdiği sanal planı veto edebilir. WAIT, ters görüş, zaman aşımı veya bozuk yanıt planı kaldırır. Üç dakikayı aşan analiz de bekler. Model hatasında kod 1 döner. Modeller yeni bir plan başlatamaz.
+- review.py yeni günlükte model görüşlerini de ayrı ölçer. Farklı sürüm ve ayarlar için ayrı günlük kullanın.
+
+## Geçmiş testin kapsamı
+
+replay.py her sembolü ayrı çalıştırır. Son 180 açık pozisyon gözlemi ile erişilen mum geçmişinin kesişimini kullanır. 50 mumluk ısınma sonrası sadece o tarihe kadar kapanmış verilerle kurallar çalışır. Canlı işaret fiyatı yerine 4 saatlik kapanış, giriş için sonraki açılış kullanılır. Güncel lot filtreleri geçmişe de uygulanır. En az bir risk senaryosunun uygun olması gerekir. Aynı sembolde aynı anda bir sanal işlem tutulur.
+
+Önce stop, sonra brüt 2R hedefi, en geç 12 mumda çıkış değerlendirilir. Aynı mumda ikisi görülürse stop seçilir. Stop boşluğunda daha kötü açılış geçerlidir. Fonlama, çıkış mumu içinde gerçekleşme sırası bilinmediğinde o mumun başına kadar yaklaşık hesaplanır. Örnek toplam maliyet 15 baz puandır. mean_net işlem başına ortalama nominal getiri oranıdır. Kasa getirisi, marjin, kaldıraç, gerçekleşme garantisi veya tasfiye simülasyonu içermez. Bugünkü haberler ve yapay zekâ paneli geriye dönük çalıştırılmaz. Küçük örneklemden kârlılık çıkarımı yapmayın.
+
+## Eski sürüm v0.1 • swing.py
+
 
 Binance USDⓈ-M sürekli vadeli sözleşmelerini inceler. Python 3.10+ ve internet yeterli. Bu klasör tek başına çalışır. Üst dizindeki botu, emir yürütücüsünü veya API anahtarlarını kullanmaz. Hesaba bağlanmaz. Sanal planlar manuel inceleme içindir.
 
