@@ -1,4 +1,4 @@
-"""ARGUS 0.2 | On-demand, research only."""
+"""ARGUS 0.3 | On-demand, research only."""
 import argparse
 import json
 from pathlib import Path
@@ -31,7 +31,7 @@ def main():
             failed |= any("error" in x for x in report["panel"].values())
         except Exception as exc:
             failed = True
-            report = dict(version=2,symbol=sym,decision="VERİ HATASI • BEKLE",
+            report = dict(version=3,symbol=sym,decision="VERİ HATASI • BEKLE",
                           error=f"{type(exc).__name__} {exc}",plan=None)
         print(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False))
         if args.log:
