@@ -4,6 +4,7 @@ from statistics import mean
 from archive import history, utc
 from hourly import hourly
 from market import H
+from response import Response, frames
 from watch import case, extreme_events, setup4, trigger, retest, wilder, wick_order, confirmed_path
 
 
@@ -32,7 +33,7 @@ def fill(h,i,candidate,mode):
     return None
 
 
-def manage(h,j,price,c,readings,fund,protect=True,limit=None,fee=.0015,retest_fill=False):
+def manage(h,j,price,c,readings,fund,protect=True,limit=None,fee=.0015,retest_fill=False,context=None):
     side,stop,target=c["side"],c["stop"],c["target"]
     risk=side*(price-stop)
     if risk<=0 or side*(target-price)<=0:
@@ -41,6 +42,7 @@ def manage(h,j,price,c,readings,fund,protect=True,limit=None,fee=.0015,retest_fi
     if j+n>len(h):
         return None
     start=h[j]["end"]-H
+    monitor=Response(side,price,start,context) if context is not None else None
     why="time"
     armed=False
     for k in range(j,j+n):
@@ -56,6 +58,14 @@ def manage(h,j,price,c,readings,fund,protect=True,limit=None,fee=.0015,retest_fi
             break
         exit_price=bar["c"]
         r=readings.get(bar["end"])
+        if monitor and bar["end"] % (4*H) == 0:
+            check=monitor.update(context[bar["end"]])
+            if check["event"]=="supported":
+                continue
+            if check["event"]=="exit_review" and k+1<j+n:
+                exit_price=h[k+1]["o"]
+                why="weak_recovery"
+                break
         if protect and r is not None and side*(r-50)>=15 and side*(exit_price-price)<.5*risk:
             if side*(exit_price-price)>price*fee:
                 stop=price*(1+side*fee)
@@ -65,7 +75,7 @@ def manage(h,j,price,c,readings,fund,protect=True,limit=None,fee=.0015,retest_fi
                 why="stalled"
                 break
     end=bar["end"]
-    until=end if why in ("time","stalled") else end-H
+    until=end if why in ("time","stalled","weak_recovery") else end-H
     funding=sum(float(x["fundingRate"])*float(x["markPrice"])/price for x in fund
                 if start<x["fundingTime"]<=until)
     return dict(start=start,end=end,net=side*((exit_price-price)/price-funding)-fee,
@@ -85,12 +95,13 @@ def study(bars,h,fund,start):
                 x[key] for key in ("o","h","l","c")):
             mismatches.append(x["end"])
         x.update(o=seq[0]["o"],h=max(y["h"] for y in seq),l=min(y["l"] for y in seq),
-                 c=seq[-1]["c"],v=sum(y["v"] for y in seq))
+                 c=seq[-1]["c"],v=sum(y["v"] for y in seq),b=sum(y["b"] for y in seq))
     if mismatches:
         print("1h rollup • OHLC farkı",mismatches)
     r=wilder(bars)
     readings={x["end"]:v for x,v in zip(bars,r)}
-    results={k:[] for k in ("2R","48h","zone","protect","fade","retest","wick")}
+    context=frames(bars)
+    results={k:[] for k in ("2R","48h","zone","protect","response","fade","retest","wick")}
     for i in range(20,len(h)-180):
         t=h[i]["end"]
         idx=indices[(t-1)//(4*H)*(4*H)]
@@ -119,7 +130,8 @@ def study(bars,h,fund,start):
                 if name=="2R":
                     spec=dict(c,target=entry[1]+2*(entry[1]-c["stop"]))
                 trade=manage(h,*entry,spec,readings,fund,protect=name not in ("2R","48h","zone"),
-                             limit=48 if name in ("2R","48h") else None,retest_fill=name=="retest")
+                             limit=48 if name in ("2R","48h") else None,retest_fill=name=="retest",
+                             context=context if name=="response" else None)
                 if trade:
                     rows.append(trade)
     return extreme_events(bars,r,start),results
@@ -129,6 +141,7 @@ if __name__=="__main__":
     import argparse
     cli=argparse.ArgumentParser()
     cli.add_argument("--events",action="store_true")
+    cli.add_argument("--compare-response",action="store_true")
     args=cli.parse_args()
     start,end=utc("2023-12-22"),utc("2026-12-22")
     for sym in ("BTCUSDT","ETHUSDT"):
@@ -143,6 +156,16 @@ if __name__=="__main__":
         events,results=study(bars,h,fund,start)
         print(sym,len(events),sum(x["rsi"]<=10 for x in events),
               sum(x["next_min"]<=10 for x in events),min(x["low_return"] for x in events))
+        if args.compare_response:
+            from swing import stamp, SIDE
+            before = {(x["start"],x["side"]): x for x in results["protect"]}
+            after = {(x["start"],x["side"]): x for x in results["response"]}
+            print("Eşleşen girişler", len(before.keys() & after.keys()))
+            for key, new in after.items():
+                if new["why"]=="weak_recovery" and key in before:
+                    old=before[key]
+                    print(stamp(key[0]),SIDE[key[1]],old["why"],
+                          f'{old["net"]:+.3%} → {new["net"]:+.3%}')
         for name,rows in results.items():
             print(name,len(rows),f'{mean(x["net"] for x in rows):+.3%}' if rows else "—",
                   Counter(x["why"] for x in rows))
