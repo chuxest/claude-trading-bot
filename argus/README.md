@@ -1,4 +1,27 @@
-# ARGUS v0.3 • Likidite süpürmesi, RSI ve hacim
+# ARGUS v0.4 • RSI, fiyat ve hacim takibi
+
+Bu sürüm v0.3 raporuna bağımsız bir profile araştırma alanı ekler. Eski decision alanını değiştirmez. Canlı emir, pozisyona ekleme veya otomatik stop güncellemesi yapmaz.
+
+```sh
+cd argus
+python -m unittest -v
+python argus.py --offline-context
+python profile_study.py --events
+```
+
+İlk tarihsel çalışma Binance'ten saatlik, dört saatlik ve fonlama serilerini .history içine indirir. --events her 4 saatlik RSI 15 aşağı kesişiminden sonraki 48 saatin dibine kadar mumları gösterir. base_units baz varlık miktarı, relative20 önceki 20 mum ortalamasına oran, same_hour20 aynı saat dilimindeki geçmiş 20 güne oran, falling3 art arda üç hacim düşüşüdür. at_low, önceki kapanışlar sabit tutularak mum dibinde hesaplanan geçici RSI tahminidir. Saatler TSİ ile mum sonunu belirtir.
+
+## Profil deneyi
+
+- Son üç tamamlanmış 4 saatlik Wilder RSI14 değeri içinde 30 veya altı long, 70 veya üstü short izlemesi başlatır. 20 ve 80 uçları ayrı işaretlenir. İki yön aynı anda tetiklenirse beklenir.
+- Saatlik mumda 4 saatlik pivot bölgesinin süpürülüp geri alınması aranır. Fiyat bölgeye yaklaşırken son üç saatin ortalama hacmi önceki üç saate göre düşerse zayıflama sayılır. Alternatif teyitler 1,5× hacim veya 1,2× hacimle en fazla %30 gövde oranıdır. Sonuncusu olası absorpsiyon için kaba tahmindir.
+- İlk saat kapanışı sonrası giriş, stop fitilin 0,25 ATR ötesi, hedef karşıdaki ilk aşılmamış bölge kenarıdır. 2R ve 48h satırları aynı sinyalleri 48 saatle sınırlar. zone için süre 72, uç RSI'da 168 saattir. protect ek olarak RSI 65 veya 35'e ulaşmışken yönlü ilerleme 0,5R altında kalırsa tahmini maliyeti karşılayan stop veya sonraki açılıştan çıkışı dener. Fonlama ve fiyat sıçramaları nedeniyle başa baş garanti değildir.
+- fade sadece zayıflama teyidini alır. retest altı saate kadar üç mum boşluğu ya da kırılmış ters mum gövdesi arar, ilk 12 saat içinde orta noktanın tekrar görülmesini bekler. Bunlar basitleştirilmiş varsayımlardır.
+- wick yalnızca önceden zayıflayan hacimle koşullu bir senaryodur. Bölgenin aşılması ve aynı saat kapanışında geri kazanılması şartıyla dönüş eşiğinde dolum varsayar. Kapanış seçimi geriye dönük olduğundan gerçek zamanlı performans ölçümü değildir. Mum içindeki tüm yollar bilinemez. Giriş mumunda stop önceliklidir, limit girişte hedef o mumda sayılmaz.
+- 22 Aralık 2023 dahil, 22 Aralık 2026 hariç. Saatlik veriden 4 saatlik mumlar yeniden üretilir. İki sözleşmede de 29 Ekim 2024 00.00 UTC kapanışında kaynaklar arasında açılış ve dip farkı görüldü. Olay dökümü orijinal dört saatlik seriyi kullanır. Son 180 saat yeni girişe kapalıdır. Her alternatif kendi içinde tek pozisyon taşır. Sonuçlar nominal getiri, 15 baz puan gidiş dönüş maliyeti ve yaklaşık fonlama içerir. Kaldıraç, tasfiye ve kasa simülasyonu yoktur. Çakışan sinyaller ve küçük örneklemler bağımsız kanıt sayılmamalıdır.
+
+## v0.3 • Temel stratejiler
+
 
 Python 3.10+ ile depo kökünden çalıştırın. Örnek bütçe USDT cinsindendir. Kişisel hesap bilgisi gerekmez. Çıktılar araştırma amaçlıdır. Emir gönderilmez.
 
