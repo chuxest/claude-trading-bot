@@ -1,4 +1,43 @@
-# ARGUS v0.2 • Swing araştırması
+# ARGUS v0.3 • Likidite süpürmesi, RSI ve hacim
+
+Python 3.10+ ile depo kökünden çalıştırın. Örnek bütçe USDT cinsindendir. Kişisel hesap bilgisi gerekmez. Çıktılar araştırma amaçlıdır. Emir gönderilmez.
+
+```sh
+cd argus
+python -m unittest -v
+python argus.py --capital 100 --log journal.jsonl
+python compare.py --start 2023-12-22 --end 2026-12-22 --cost-bps 15
+python replay.py --capital 100
+python replay.py --capital 100 --baseline
+```
+
+## Kapanıştan sonra okunacak alanlar
+
+- sweep.lower ve sweep.upper son kapanış itibarıyla aşağıdaki ve yukarıdaki en yakın üç tahmini bölgedir. lower_before ve upper_before sinyal mumundan önceki kümeleri gösterir. Bunlar OHLC tahminidir. Gerçek stop, emir veya likidasyon konumu bilinmez.
+- Son 60 tamamlanmış 4 saatlik mumda iki soldan ve iki sağdan teyitli, sonradan aşılmamış dip ve tepeler aranır. Merkez çevresinde önceki 14 mumun ortalama gerçek aralığının (ATR) %10'u kadar pay kullanılır. Yakın pivotlar touches olarak gruplanır.
+- LONG için fitil alt bölgenin altına inmeli ve mum bölgenin üstünde kapanmalıdır. SHORT için tersi gerekir. İki yön birden süpürülürse süpürme planı çıkmaz. side değerleri 1 LONG, −1 SHORT, 0 bekle anlamındadır.
+- RSI14 Wilder yöntemiyle hesaplanır. LONG için önceki üç RSI değerinden en az biri 40 veya altı ve son değer yükselmiş olmalıdır. SHORT için 60 veya üzeri ve düşüş aranır. Son hacim önceki 20 mum ortalamasının en az 1,2 katı olmalıdır. Bu eşikler başlangıç hipotezidir.
+- sweep.wait eksik koşulları gösterir. Üçlü teyitte stop fitilin 0,25 ATR ötesi, hedef brüt 2R'dir. İşaret fiyatı son kapanıştan 0,25 ATR'den fazla uzaksa, fonlama çok yüksekse veya lot uygun değilse plan çıkmaz. Kırılım ve dönüş iki ayrı stratejidir. Mevcut kırılımla ters yönlü dönüşte veto, aynı yönde kırılım planı önceliklidir. strategy alanı adayın kaynağını belirtir. Kırılım tek başına üçlü onay sayılmaz.
+- --ai isteğe bağlıdır. Yapı rolü artık süpürme ve RSI verilerini, akış rolü göreli hacmi de görür. Üç rol sadece sanal planı veto edebilir. Aşağıdaki ölçümlerde model yoktur.
+
+## Üç yıllık sinyal karşılaştırması
+
+UTC 22 Aralık 2023 dahil, 22 Aralık 2026 hariç. Her paritede 6.576 dört saatlik mum, ayrıca 500 ısınma mumu kullanıldı. Hücrelerde işlem sayısı ve işlem başına ortalama net nominal getiri gösterilir.
+
+| Sinyal | BTCUSDT | ETHUSDT |
+|---|---:|---:|
+| 20 mum kırılımı | 335 / −%0,056 | 329 / −%0,080 |
+| Süpürme | 360 / −%0,238 | 354 / −%0,279 |
+| Süpürme ve RSI | 67 / −%0,189 | 49 / −%0,669 |
+| Süpürme ve hacim | 262 / −%0,289 | 246 / −%0,265 |
+| Üçlü teyit | 51 / −%0,203 | 37 / −%0,726 |
+
+compare.py aynı çıkış kurallarıyla beş sinyali ayrı ölçer. Her sinyalde aynı anda tek pozisyon, sonraki açılıştan giriş, kapanışa göre hesaplanan fitil ötesi stop ve 2R hedef, aynı mumda stop önceliği, 48 saat sonra zorunlu çıkış, yaklaşık tarihsel fonlama ve 15 baz puan toplam maliyet vardır. Son 12 mumda yeni pozisyon açılmaz. Geçmiş dosyalar .history altında yerel saklanır. Bu kısa vadeli deneyde üçlü teyit iki paritede de negatif kaldı. Kasa getirisi, tasfiye, kaldıraç veya yıllık kazanç hesaplanmadı.
+
+compare.py yalnızca sinyalleri karşılaştırır. Açık pozisyon, hesap oranı, minimum lot, fonlama vetosu ve üst zaman trendlerini uygulamaz. Tam kural karşılaştırması için replay.py ile --baseline seçeneğini aynı bütçeyle karşılaştırın. Burada kapsam ortak saatlik ve türev verisiyle sınırlıdır. v0.3'te raporun 15 ve 16 numaralı satırları gösterge ölçümüdür. Ayrı yapay zekâ oturumları değildir.
+
+## v0.2 • Ortak altyapı
+
 
 Bu klasörde Python 3.10+ ile çalışır. BTC ve ETH varsayılan, XRP isteğe bağlıdır. Borsa hesabı ve emir işlevi yoktur. Depo kökünden çalıştırın.
 
