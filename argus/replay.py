@@ -5,7 +5,7 @@ import json
 
 from market import H, get, load, number
 from panel import evaluate
-from swing import stamp
+from swing import stamp, analyze
 
 
 def dataset(sym):
@@ -104,6 +104,7 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--capital",type=float,default=100)
     parser.add_argument("--cost-bps",type=float,default=15)
+    parser.add_argument("--baseline",action="store_true",help="Use the v0.2 breakout rules alone")
     args = parser.parse_args()
     for symbol in ("BTCUSDT","ETHUSDT"):
-        print(json.dumps(replay(*dataset(symbol),args.capital,args.cost_bps),indent=2))
+        print(json.dumps(replay(*dataset(symbol),args.capital,args.cost_bps,engine=analyze if args.baseline else evaluate),indent=2))
