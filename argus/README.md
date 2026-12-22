@@ -1,4 +1,59 @@
-# ARGUS v0.4 • RSI, fiyat ve hacim takibi
+# ARGUS v0.5 • Pozisyon takibi ve yön değişimi
+
+ARGUS, kapanmış dört saatlik mumlarla fiyatın RSI toparlanmasına ne ölçüde eşlik ettiğini inceler. Giriş sinyali, açık pozisyon incelemesi ve ters yön takibi ayrı sonuçlardır. Program borsa hesabına erişmez ve emir göndermez. Bu sürümün deneysel kuralları geçmişte görülen bir örnekten yola çıkılarak tasarlandı.
+
+## Çalıştırma
+
+Python 3.10+ ile depo kökünden başlayın. Aşağıdaki komutlar sırasıyla testleri, Haziran örneğini, çıkış karşılaştırmasını ve bağımsız olay sayımını çalıştırır.
+
+```sh
+cd argus
+python -m unittest -v
+python response.py
+python profile_study.py --compare-response
+python response_events.py
+```
+
+Mevcut mum aralığındaki tek bir varsayımsal pozisyonu incelemek için fiyatı ve saat dilimi içeren giriş zamanını yerel olarak girin.
+
+```sh
+python argus.py --symbols BTCUSDT --position LONG 45000 2026-12-21T19:00:00+03:00
+```
+
+Örnek tarih veri penceresinin dışındaysa güncel bir tarih seçin. --position isteğe bağlıdır. --log kullanılırsa girilen varsayımsal pozisyon bilgileri de yerel günlüğe kaydedilir. response.py tarihsel 67.274 örneğini ayrı arşivden okur.
+
+## position_review nasıl okunur?
+
+Girişteki son kapanmış dört saatlik RSI14 ve ATR14 referans alınır. ATR son 14 gerçek aralığın basit ortalamasıdır. price_atr girişten itibaren işleme göre yönlendirilmiş fiyat farkını bu değere böler. points_from_entry girişten, rebound ise girişten beri görülen en ters RSI seviyesinden değişimi gösterir. price_return brüt fiyat hareketidir. Burada belirtilen girişe yaklaşma bir dolum ya da masraflar sonrası başa baş garantisi taşımaz.
+
+| Olay | Long için deneme kuralı |
+|---|---|
+| observe | Yeni bir koşul oluşmadı. Mevcut risk sınırları korunur. |
+| supported | İki kapanış boyunca fiyat yükselir, RSI her seferinde 0–6 puan aralığında pozitif ilerler. Son hacim önceki 20 mum ortalamasının en az 1,2 katı, agresif alış payı %50 üstü ve agresif alış miktarı önceki mumdan yüksektir. |
+| exit_review | RSI 30 veya altını gördükten sonra en az 10 puan toparlanıp 25 veya üzerine ulaşır. Fiyat girişten en fazla 0,25 ATR uzaktadır ve supported koşulu yoktur. |
+| wait_counter | Çıkış değerlendirmesinden sonraki üç mumda yeni kanıt beklenir. |
+| counter_bias | Önceki mumun dibi altında kapanış, düşen RSI, artan toplam hacim ve artan agresif satış miktarı beraber görülür. Agresif satış payı %50 üzerindedir. |
+| cancel / expired | Çıkış uyarısı mumunun tepesi üstünde kapanış veya üç mum içinde teyit gelmemesi takibi bitirir. |
+
+Short için yönler aynalanır. RSI 70 ve üzerini gördükten sonra 75 veya altına geri çekilme aranır. Aday ters yön aynı mumda üretilmez. Güncel karar için zaman damgalarını kontrol edin. timeline ilk tamamlanan takipten sonra durur. position_review girişten bu yana pozisyonun izlenebildiğini varsayar. Hesaptaki stop, hedef veya tasfiye durumunu bilmez. Temel stratejinin decision alanını değiştirmez.
+
+## Tarihsel kontrol
+
+2 Haziran 2026 19.00 TSİ, BTCUSDT, varsayımsal 67.274 long. Ertesi gün 11.00'de kapanış 67.186,70 ve RSI 25,75 olduğunda exit_review, 15.00'te wait_counter, 19.00'da counter_bias SHORT oluştu. Daha önce görülen mum içi fiyatlardan çıkış varsayılmadı. Bu tek örnek, kuralların tasarımında kullanıldı.
+
+22 Aralık 2023 dahil, 22 Aralık 2026 hariç. profile_study.py aynı girişleri korur. Stop ve hedef kontrolü önce gelir. Erken çıkış sonraki saatlik açılıştan hesaplanır. Aşağıdaki değerler varsayımsal toplam 15 baz puan maliyet ve yaklaşık fonlama sonrası nominal işlem ortalamalarıdır.
+
+| Sözleşme | Eşleşen giriş | v0.4 protect | v0.5 response | Erken çıkış |
+|---|---:|---:|---:|---:|
+| BTCUSDT | 20 | −%1,690 | −%1,347 | 3 |
+| ETHUSDT | 33 | −%1,155 | −%1,141 | 3 |
+
+Altı erken çıkışın tamamı short pozisyonlarda görüldü. Üçünde zarar azaldı, üçünde sonuç kötüleşti. Ters pozisyon açılmadı. Kaldıraç ve tasfiye simülasyonu yoktur.
+
+response_events.py ayrı bir tanısal ölçümdür. RSI'ın 30 altına veya 70 üstüne ilk geçişi kabul edilir, eşitlik dahildir. Her yön için çakışmayan 108 saatlik gözlemlerde ilk 72 saat içinde girişe yakın toparlanma ve takip eden en fazla 12 saatte karşı teyit aranır. Her olaydan 24 saat sonraki kapanış, kendi olay anıyla karşılaştırılır. BTC long yönlü 54 başlangıçta 30 çıkış uyarısı görüldü. 19'unda 24 saat sonra fiyat yükseldi. Yedi karşı teyidin altısında fiyat teyitten 24 saat sonra düştü. Bu ölçüm alım satım kârı veya kalibre edilmiş olasılık değildir. Ücret, stop ve işlem filtreleri kullanılmaz.
+
+## v0.4 • RSI, fiyat ve hacim takibi
+
 
 Bu sürüm v0.3 raporuna bağımsız bir profile araştırma alanı ekler. Eski decision alanını değiştirmez. Canlı emir, pozisyona ekleme veya otomatik stop güncellemesi yapmaz.
 
