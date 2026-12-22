@@ -1,5 +1,6 @@
-"""ARGUS 0.3 | On-demand, research only."""
+"""ARGUS 0.4 | On-demand, research only."""
 import argparse
+from watch import watch
 import json
 from pathlib import Path
 import time
@@ -26,12 +27,13 @@ def main():
         try:
             data = load(sym)
             report = evaluate(data,args.capital,args.cost_bps,codex if args.ai else None,sources)
+            report.update(version=4,profile=watch(data))
             if time.time()*1000-data["now"]>180000:
                 veto(report,"Analiz üç dakikayı aştı, yeniden veri gerekiyor")
             failed |= any("error" in x for x in report["panel"].values())
         except Exception as exc:
             failed = True
-            report = dict(version=3,symbol=sym,decision="VERİ HATASI • BEKLE",
+            report = dict(version=4,symbol=sym,decision="VERİ HATASI • BEKLE",
                           error=f"{type(exc).__name__} {exc}",plan=None)
         print(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False))
         if args.log:
