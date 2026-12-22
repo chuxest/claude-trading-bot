@@ -5,10 +5,11 @@ import subprocess
 import tempfile
 from statistics import mean
 
+from sweep import inspect, integrate
 from swing import analyze, delta, extremes, stamp, trend, SIDE
 
 MANDATES = {
-    "structure":"Kapanış kırılımını, trendi ve FVG'yi karşılaştır. Ters trende dikkat et.",
+    "structure":"Süpürülen pivot, geri kapanış, Wilder RSI dönüşü ve trendi karşılaştır. Ters trende dikkat et.",
     "flow":"Hacim ve agresif alım farkının sürdürülebilirliğini sorgula.",
     "derivatives":"Açık pozisyon ile fiyatı, fonlama ve hesap yoğunluğunu birlikte tart.",
 }
@@ -20,11 +21,12 @@ SCHEMA = dict(type="object",additionalProperties=False,required=list(FIELDS),
 def packets(d):
     b = d["bars"]
     a = b["4h"]
+    sweep = inspect(a)
     common = dict(symbol=d["symbol"],as_of=stamp(a[-1]["end"]),horizon="48h")
     return {
-        "structure":dict(common,ohlc=[[x[k] for k in "ohlc"] for x in a[-24:]],
+        "structure":dict(common,sweep=sweep,ohlc=[[x[k] for k in "ohlc"] for x in a[-24:]],
                          trends={k:SIDE[trend(b[k])] for k in b}),
-        "flow":dict(common,volume=[x["v"] for x in a[-12:]],
+        "flow":dict(common,relative=sweep["volume_ratio"],volume=[x["v"] for x in a[-12:]],
                     buy_minus_sell=[2*x["b"]-x["v"] for x in a[-12:]],
                     delta24=delta(a[-6:])),
         "derivatives":dict(common,price24=a[-1]["c"]/a[-7]["c"]-1,
@@ -122,6 +124,7 @@ def evaluate(d,capital,cost,ask=None,sources=None):
                    if sources and sources.get(k,{}).get("ok")]
         if entries:
             roles[name] = ["BAĞLAM"," | ".join(entries)]
+    integrate(report,d,capital,cost)
     if ask:
         report["panel"] = panel(d,ask)
         votes = {k:v["view"] for k,v in report["panel"].items()}
