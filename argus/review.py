@@ -20,7 +20,9 @@ def score(records, bars):
             continue
         used.add(start)
         move = index[start+48*H]["c"]/index[start+H]["o"]-1
-        for name,(view,_) in r["roles"].items():
+        views = {k:v[0] for k,v in r["roles"].items()}
+        views.update({"AI "+k:v["view"] for k,v in r.get("panel",{}).items()})
+        for name,view in views.items():
             if view in ("LONG","SHORT"):
                 totals[name].append(move if view=="LONG" else -move)
     return {k:(len(v),sum(x>0 for x in v),mean(v)) for k,v in totals.items()}
